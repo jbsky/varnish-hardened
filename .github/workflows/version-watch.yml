@@ -35,6 +35,10 @@ jobs:
 
       - name: Get current and upstream versions
         id: compare
+        env:
+          # Anonymous calls share the runner IP's 60 req/h quota and get
+          # 403 (seen 2026-11-28); authenticated calls get 1000 req/h.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
 
@@ -43,7 +47,7 @@ jobs:
           echo "current=${CURRENT}" >> "$GITHUB_OUTPUT"
 
           # Latest stable from GitHub tags (varnishcache/varnish-cache)
-          LATEST=$(curl -fsSL "https://api.github.com/repos/varnishcache/varnish-cache/tags?per_page=100" \
+          LATEST=$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" "https://api.github.com/repos/varnishcache/varnish-cache/tags?per_page=100" \
             | jq -r '.[].name' \
             | grep -oP '^varnish-\K[0-9]+\.[0-9]+\.[0-9]+$' \
             | sort -V | tail -1)

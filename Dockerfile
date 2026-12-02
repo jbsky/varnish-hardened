@@ -403,3 +403,4 @@ HEALTHCHECK --interval=10s --timeout=3s --retries=3 \
 
 ENTRYPOINT ["/sbin/tini", "--", "/usr/local/bin/init"]
 EXPOSE 8080 8443
+# cve-rebuild 2026-12-02 CVE-2026-124709 -- paquets Alpine corriges, pris par apk upgrade du stage prep (cve-watch run 46776143439)

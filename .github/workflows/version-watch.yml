@@ -1,6 +1,10 @@
 # =====================================================================
-#  Version Watch – Varnish Hardened
-#  Daily cron: detect upstream Varnish updates → auto-rebuild
+#  Version Watch -- les correctifs de l'amont se publient seuls.
+#  La logique vit dans jbsky/hardened-ci (workflow reutilisable, teste) ; la
+#  source est declaree dans `upstream` de .github/hardened-ci.json.
+#
+#  Seule la branche courante est suivie : en changer reste une decision
+#  humaine, reclamee par une issue quand elle arrive en fin de vie.
 # =====================================================================
 name: version-watch
 
@@ -8,133 +12,22 @@ on:
   schedule:
     - cron: '0 6 * * *'
   workflow_dispatch:
-
-env:
-  REGISTRY: ghcr.io
-  NAMESPACE: ${{ github.repository_owner }}
-  IMAGE_NAME: varnish-hardened
+    inputs:
+      dry_run:
+        description: "Relever l'ecart et s'arreter la (ni commit, ni publication, ni issue)"
+        type: boolean
+        default: false
 
 permissions:
-  contents: write
-  packages: read
-  actions: write
+  contents: read
 
 jobs:
-  check:
-    name: Check upstream versions
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Login ghcr.io
-        uses: docker/login-action@v4
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Get current and upstream versions
-        id: compare
-        env:
-          # Anonymous calls share the runner IP's 60 req/h quota and get
-          # 403 (seen 2026-11-28); authenticated calls get 1000 req/h.
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-
-          # Current version from versions.json
-          CURRENT=$(jq -r '.varnish' versions.json)
-          echo "current=${CURRENT}" >> "$GITHUB_OUTPUT"
-
-          # varnishcache/varnish-cache, read until 2026-12-06, is ARCHIVED: its
-          # last tag is 8.0.0, so this watch said "up to date" every day. An
-          # archived source is now an error, never an answer.
-          ARCHIVED=$(gh api repos/varnish/varnish --jq .archived)
-          test "$ARCHIVED" = false || { echo "::error::varnish/varnish is archived: upstream moved"; exit 1; }
-
-          # Highest release of OUR branch only: a new major (9.x) can break the
-          # VCL, it stays a human decision.
-          TAGS=$(gh api 'repos/varnish/varnish/releases?per_page=100' --jq '.[] | select(.prerelease | not) | .tag_name')
-          BRANCH=${CURRENT%.*}
-          LATEST=$(sed -nE "s/^varnish-(${BRANCH//./\\.}\.[0-9]+)$/\1/p" <<< "$TAGS" | sort -V | tail -1)
-          test -n "$LATEST" || { echo "::error::no ${BRANCH} release on varnish/varnish"; exit 1; }
-          # Never downgrade.
-          test "$(printf '%s\n' "$CURRENT" "$LATEST" | sort -V | tail -1)" = "$LATEST" \
-            || { echo "::error::upstream ${LATEST} is older than versions.json ${CURRENT}"; exit 1; }
-          echo "latest=${LATEST}" >> "$GITHUB_OUTPUT"
-
-          if [ "$CURRENT" != "$LATEST" ]; then
-            echo "outdated=true" >> "$GITHUB_OUTPUT"
-            echo "### Update available" >> "$GITHUB_STEP_SUMMARY"
-            echo "- Current: ${CURRENT}" >> "$GITHUB_STEP_SUMMARY"
-            echo "- Latest:  ${LATEST}" >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "outdated=false" >> "$GITHUB_OUTPUT"
-            echo "### Up to date (${CURRENT})" >> "$GITHUB_STEP_SUMMARY"
-          fi
-
-      - name: Update versions.json and push
-        id: bump
-        if: steps.compare.outputs.outdated == 'true'
-        env:
-          LATEST: ${{ steps.compare.outputs.latest }}
-        run: |
-          # The Dockerfile verifies the tarball against .varnish_sha256, so a bump
-          # that moved .varnish alone would fail every later build. Upstream
-          # publishes no checksum file, so hash the tarball here and write both
-          # fields in the same commit -- they must never move separately.
-          # Download to a file first: `curl | sha256sum` returns sha256sum's exit
-          # code, which succeeds on an empty stream.
-          TGZ="varnish-${LATEST}.tar.gz"
-          curl -fsSL -o "/tmp/${TGZ}" "https://github.com/varnish/varnish/releases/download/varnish-${LATEST}/${TGZ}"
-          SHA=$(sha256sum "/tmp/${TGZ}" | cut -d' ' -f1)
-          rm -f "/tmp/${TGZ}"
-          test -n "$SHA" || { echo "empty sha256 for ${TGZ}" >&2; exit 1; }
-
-          jq --arg v "$LATEST" --arg s "$SHA" '.varnish = $v | .varnish_sha256 = $s' versions.json > versions.json.tmp
-          mv versions.json.tmp versions.json
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add versions.json
-          git commit -m "chore: bump varnish to ${LATEST} (sha256 ${SHA})"
-          git push origin main
-
-          TAG="auto-$(date +%Y%m%d).1"
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-
-          echo "### Triggered rebuild" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Tag: ${TAG}" >> "$GITHUB_STEP_SUMMARY"
-
-      # Creating the tag via `git push`/`git tag` would go through git's
-      # pre-receive hook, which refuses any GITHUB_TOKEN push of a
-      # brand-new ref whose tree contains .github/workflows/* (even
-      # unchanged content already on main) unless the token has
-      # `workflows` permission — a permission GITHUB_TOKEN can never be
-      # granted. action-gh-release creates the tag via the Releases REST
-      # API instead, a separate code path that only needs
-      # `contents: write` as long as the tag targets the current branch
-      # tip (not an older commit) — same pattern as nginx-hardened.
-      - name: Create GitHub Release (auto-tag)
-        if: steps.compare.outputs.outdated == 'true'
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: ${{ steps.bump.outputs.tag }}
-          name: "Auto-update: Varnish ${{ steps.compare.outputs.latest }}"
-          body: |
-            ## Automatic rebuild triggered by upstream version change
-
-            Varnish: ${{ steps.compare.outputs.current }} → ${{ steps.compare.outputs.latest }}
-          generate_release_notes: false
-          prerelease: true
-
-      # A push made with the default GITHUB_TOKEN never fires other
-      # `on: push` workflows (GitHub's anti-recursion guard), and the
-      # auto-tag above doesn't match build-push's `v*.*.*` tag pattern
-      # either — so build-push.yml would otherwise never run after a
-      # version bump. An explicit dispatch via the API is not subject
-      # to that restriction.
-      - name: Trigger build-push
-        if: steps.compare.outputs.outdated == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh workflow run build-push.yml --ref main
+  watch:
+    uses: jbsky/hardened-ci/.github/workflows/version-watch.yml@36de21f80df12d0bbe97b3bb5ff3b5eb28ef2efd # v1.7.0
+    permissions:
+      contents: write
+      actions: write
+      issues: write
+    with:
+      # null sur un run planifie : un booleen type refuse null.
+      dry_run: ${{ inputs.dry_run == true }}

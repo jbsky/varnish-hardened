@@ -1,6 +1,7 @@
 {
   "image": "varnish-hardened",
   "version": {"key": "varnish"},
+  "upstream": {"key": "varnish", "source": "github", "eol": "varnish", "repo": "varnish/varnish", "tag": "varnish-{version}", "asset": "varnish-{version}.tar.gz"},
   "revision": ["varnish", "Dockerfile", "init.go", "go.mod", "conf/", "scripts/", "versions.json"],
   "platforms": ["linux/amd64"],
   "compose_service": "varnish",

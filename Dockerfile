@@ -9,8 +9,8 @@
 # name. CI and the Makefile both pass it explicitly, and a bare `docker build`
 # now fails with a message instead of building the wrong version.
 ARG VARNISH_VERSION
-# Upstream publishes neither a signature nor a checksum file next to the
-# tarball (.asc, .sig and .sha256sum are all 404), so the integrity check is a
+# Upstream moved to github.com/varnish/varnish (varnishcache/varnish-cache is
+# archived) and publishes no signature, so the integrity check is a
 # sha256 pinned in versions.json -- the same fallback used for c-icap. It is
 # recomputed by version-watch in the same commit as a version bump, never on
 # its own: a hash that lags its version fails the build closed, which is the
@@ -146,11 +146,11 @@ RUN unset CFLAGS CXXFLAGS LDFLAGS \
 # Download and extract Varnish source
 RUN --mount=type=secret,id=ca-certs,required=false \
     if [ -f /run/secrets/ca-certs ]; then cat /run/secrets/ca-certs >> /etc/ssl/certs/ca-certificates.crt; fi \
-    && curl -fsSL "https://varnish-cache.org/_downloads/varnish-${VARNISH_VERSION}.tgz" -O \
-    && printf '%s  varnish-%s.tgz\n' "${VARNISH_SHA256}" "${VARNISH_VERSION}" > varnish.sha256 \
+    && curl -fsSL "https://github.com/varnish/varnish/releases/download/varnish-${VARNISH_VERSION}/varnish-${VARNISH_VERSION}.tar.gz" -O \
+    && printf '%s  varnish-%s.tar.gz\n' "${VARNISH_SHA256}" "${VARNISH_VERSION}" > varnish.sha256 \
     && sha256sum -c varnish.sha256 \
     && rm varnish.sha256 \
-    && tar xzf "varnish-${VARNISH_VERSION}.tgz"
+    && tar xzf "varnish-${VARNISH_VERSION}.tar.gz"
 
 # Compile Varnish with hardening flags
 WORKDIR /varnish-${VARNISH_VERSION}

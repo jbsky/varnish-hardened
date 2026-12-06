@@ -46,11 +46,21 @@ jobs:
           CURRENT=$(jq -r '.varnish' versions.json)
           echo "current=${CURRENT}" >> "$GITHUB_OUTPUT"
 
-          # Latest stable from GitHub tags (varnishcache/varnish-cache)
-          LATEST=$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" "https://api.github.com/repos/varnishcache/varnish-cache/tags?per_page=100" \
-            | jq -r '.[].name' \
-            | grep -oP '^varnish-\K[0-9]+\.[0-9]+\.[0-9]+$' \
-            | sort -V | tail -1)
+          # varnishcache/varnish-cache, read until 2026-12-06, is ARCHIVED: its
+          # last tag is 8.0.0, so this watch said "up to date" every day. An
+          # archived source is now an error, never an answer.
+          ARCHIVED=$(gh api repos/varnish/varnish --jq .archived)
+          test "$ARCHIVED" = false || { echo "::error::varnish/varnish is archived: upstream moved"; exit 1; }
+
+          # Highest release of OUR branch only: a new major (9.x) can break the
+          # VCL, it stays a human decision.
+          TAGS=$(gh api 'repos/varnish/varnish/releases?per_page=100' --jq '.[] | select(.prerelease | not) | .tag_name')
+          BRANCH=${CURRENT%.*}
+          LATEST=$(sed -nE "s/^varnish-(${BRANCH//./\\.}\.[0-9]+)$/\1/p" <<< "$TAGS" | sort -V | tail -1)
+          test -n "$LATEST" || { echo "::error::no ${BRANCH} release on varnish/varnish"; exit 1; }
+          # Never downgrade.
+          test "$(printf '%s\n' "$CURRENT" "$LATEST" | sort -V | tail -1)" = "$LATEST" \
+            || { echo "::error::upstream ${LATEST} is older than versions.json ${CURRENT}"; exit 1; }
           echo "latest=${LATEST}" >> "$GITHUB_OUTPUT"
 
           if [ "$CURRENT" != "$LATEST" ]; then
@@ -75,8 +85,8 @@ jobs:
           # fields in the same commit -- they must never move separately.
           # Download to a file first: `curl | sha256sum` returns sha256sum's exit
           # code, which succeeds on an empty stream.
-          TGZ="varnish-${LATEST}.tgz"
-          curl -fsSL -o "/tmp/${TGZ}" "https://varnish-cache.org/_downloads/${TGZ}"
+          TGZ="varnish-${LATEST}.tar.gz"
+          curl -fsSL -o "/tmp/${TGZ}" "https://github.com/varnish/varnish/releases/download/varnish-${LATEST}/${TGZ}"
           SHA=$(sha256sum "/tmp/${TGZ}" | cut -d' ' -f1)
           rm -f "/tmp/${TGZ}"
           test -n "$SHA" || { echo "empty sha256 for ${TGZ}" >&2; exit 1; }

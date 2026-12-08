@@ -17,7 +17,7 @@ ARG VARNISH_VERSION
 # intended behaviour but only if the two always move together.
 ARG VARNISH_SHA256
 # Pas d'ARG ALPINE_VERSION : la base est epinglee tag@sha256 en dur sur les
-# FROM, et `scripts/versions-build-args.py --check` compare ce tag a .alpine.
+# FROM, seule source de sa version.
 # TCC ships no release tarball -- upstream publishes the `mob` branch only,
 # so this build used to compile whatever mob HEAD happened to be that day:
 # not reproducible, and a silent path for upstream changes into a compiler

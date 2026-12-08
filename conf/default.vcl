@@ -36,7 +36,7 @@ sub vcl_synth {
     if (resp.status == 200) {
         set resp.http.Content-Type = "text/plain; charset=utf-8";
         set resp.http.Cache-Control = "no-store";
-        synthetic("OK");
+        set resp.body = "OK";
         return (deliver);
     }
 }

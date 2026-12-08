@@ -1,6 +1,6 @@
 {
-  "varnish": "8.0.2",
-  "varnish_sha256": "5e2bfe0c37bae2ab52096e8a6b3a4b3df0b60fdd95b658b5def662d6222ff349",
+  "varnish": "9.1.0",
+  "varnish_sha256": "fe615fa024c801d12928e7eea0e822ba93ab625a585841143c36ae02d5bcc37a",
   "tcc_commit": "2ba12e83b3599ca8f5d50c179fe5138fe956f0c9",
   "jemalloc": "5.3.1",
   "jemalloc_sha256": "3826bc80232f22ed5c4662f3034f799ca316e819103bdc7bb99018a421706f92"

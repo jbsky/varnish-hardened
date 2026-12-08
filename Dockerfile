@@ -58,12 +58,12 @@ RUN --mount=type=secret,id=ca-certs,required=false \
         cat /run/secrets/ca-certs >> /etc/ssl/certs/ca-certificates.crt; \
     fi
 
-# Build dependencies
+# Build dependencies. openssl-dev : Varnish 9 integre TLS, configure l'exige.
 RUN --mount=type=cache,target=/var/cache/apk \
     apk add --no-cache \
         build-base autoconf automake libtool pkgconfig \
         python3 py3-docutils py3-sphinx \
-        pcre2-dev libedit-dev ncurses-dev linux-headers \
+        pcre2-dev libedit-dev ncurses-dev openssl-dev linux-headers \
         libunwind-dev curl
 
 # --- jemalloc, compile depuis les sources ---
@@ -190,7 +190,7 @@ RUN sed -i 's|https://|http://|g' /etc/apk/repositories
 RUN --mount=type=cache,target=/var/cache/apk \
     apk upgrade --no-cache \
     && apk add --no-cache \
-        pcre2 libedit ncurses-libs libunwind \
+        pcre2 libedit ncurses-libs libunwind libssl3 libcrypto3 \
         libgcc \
         musl-dev \
         tini-static ca-certificates tzdata

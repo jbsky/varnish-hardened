@@ -1,5 +1,5 @@
 # image-manifest v3
-# image : varnish-hardened
+# image : localhost/varnish-hardened:latest
 # genere par scripts/image-manifest.py -- ne pas editer a la main
 
 f 0755 0:0 elf bin/busybox
@@ -23,6 +23,7 @@ f 0755 0:0 elf usr/bin/varnishtop
 f 0644 0:0 elf usr/lib/crti.o
 f 0644 0:0 elf usr/lib/crtn.o
 l usr/lib/libc.so -> ../../lib/ld-musl-x86_64.so.1
+f 0755 0:0 elf usr/lib/libcrypto.so.3
 l usr/lib/libedit.so.0 -> libedit.so.0.<version>
 f 0755 0:0 elf usr/lib/libedit.so.0.<version>
 f 0755 0:0 elf usr/lib/libjemalloc.so.2
@@ -32,6 +33,7 @@ l usr/lib/libncursesw.so.6 -> libncursesw.so.6.<version>
 f 0755 0:0 elf usr/lib/libncursesw.so.6.<version>
 l usr/lib/libpcre2-8.so.0 -> libpcre2-8.so.0.<version>
 f 0755 0:0 elf usr/lib/libpcre2-8.so.0.<version>
+f 0755 0:0 elf usr/lib/libssl.so.3
 l usr/lib/libunwind.so.8 -> libunwind.so.8.<version>
 f 0755 0:0 elf usr/lib/libunwind.so.8.<version>
 l usr/lib/libvarnishapi.so -> libvarnishapi.so.3
@@ -41,16 +43,18 @@ f 0755 0:0 elf usr/lib/varnish/vmods/libvmod_blob.so
 f 0755 0:0 elf usr/lib/varnish/vmods/libvmod_cookie.so
 f 0755 0:0 elf usr/lib/varnish/vmods/libvmod_directors.so
 f 0755 0:0 elf usr/lib/varnish/vmods/libvmod_h2.so
+f 0755 0:0 elf usr/lib/varnish/vmods/libvmod_math.so
 f 0755 0:0 elf usr/lib/varnish/vmods/libvmod_proxy.so
 f 0755 0:0 elf usr/lib/varnish/vmods/libvmod_purge.so
 f 0755 0:0 elf usr/lib/varnish/vmods/libvmod_std.so
+f 0755 0:0 elf usr/lib/varnish/vmods/libvmod_tls.so
 f 0755 0:0 elf usr/lib/varnish/vmods/libvmod_unix.so
 f 0755 0:0 elf usr/lib/varnish/vmods/libvmod_vtc.so
 f 0755 0:0 elf usr/local/bin/init
 f 0755 0:0 elf usr/sbin/varnishd
 
 count 2 etc/ssl/
-count 338 usr/include/
+count 342 usr/include/
 count 1 usr/lib/tcc/
 count 624 usr/share/
 count 2 var/

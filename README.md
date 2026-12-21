@@ -5,8 +5,9 @@
 [![Hardening](https://img.shields.io/badge/hardening-platine-blueviolet)](https://github.com/jbsky/varnish-hardened#hardening)
 
 Varnish Cache <!--v:varnish-hardened-->9.1.1<!--/v--> built from source, in a `FROM scratch`
-image: no shell, no package manager, no OS. Only `varnishd`, the Tiny C
-Compiler it needs for VCL, their libraries, `tini` and a static Go init --
+image: no package manager, no OS. Only `varnishd`, the Tiny C Compiler it
+needs for VCL, a minimal `busybox` (`sh` and `rm`, which `varnishd` calls
+through `system()`), their libraries, `tini` and a static Go init --
 about 18 MB. Meant for a K3s deployment scaled horizontally with the shard
 director.
 
@@ -26,12 +27,15 @@ director.
 ## Hardening
 
 Tier **platine** (OCI label `security.hardening.tier`): a `FROM scratch` image
-with no shell and no package manager, a non-root user, a static Go init behind
+with no package manager, a non-root user, a static Go init behind
 `tini` as PID 1, and binaries built with hardening flags.
 
 - Non-root user `6081:65534` (`varnish:nogroup`), no capability.
 - Compiler flags: PIE, full RELRO, `-fstack-protector-strong`,
   `-fstack-clash-protection`, `_FORTIFY_SOURCE=2`, non-executable stack.
+- **A shell is present**, unlike in the other images of the family: `/bin/sh`
+  is `busybox`, needed by `varnishd` at runtime. A read-only rootfs and
+  `cap_drop: ALL` limit what it can be used for.
 - Libraries copied from a dependency closure resolved at build time
   (`lddtree`), never `/lib` or `/usr/lib` wholesale.
 - The init builds the `varnishd` command line from the environment (no shell
